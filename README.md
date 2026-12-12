@@ -1,6 +1,14 @@
 # McMod
 Minecraft Mod
 
+## Defense torch
+
+The Defense Torch is intended to be placed on the floor or a wall and available in the redstone creative tab. While placed, it fires a visible beam at each living target less than 10 blocks from the torch's center, dealing 1 damage every 5 ticks. It does not attack while held or stored; beams can pass through blocks.
+
+Targets are configured by the entity type tag `mcmod:defense_torch_targets`, which defaults to `minecraft:creeper` and `minecraft:enderman`. A datapack can add entity types by providing `data/mcmod/tags/entity_type/defense_torch_targets.json` with a `values` list, or replace the defaults by also setting `"replace": true`.
+
+The Java implementation still uses the old Creeper Torch identifiers and targets creepers directly; it must be updated before the renamed resources and target tag work in game.
+
 ## Long gravity piston
 
 The piston can face in any of the six directions. The back (opposite the head) controls gravity range; the strongest redstone signal received on the other five sides, including the front, controls extension. Redstone signal level is divided by 3 and rounded up, so that a signal of 0 is range 0, 1-3 is range 1; 4-6 is range 2 and so on up to range 5. The piston moves one block per game tick. On extension it pushes adjacent blocks; on retraction it attracts movable blocks within gravity range, pulling them together against the head and removing gaps. Blocks outside the gravity range remain in place.
