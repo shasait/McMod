@@ -171,7 +171,7 @@ class DefenseTorchBlockTest {
         verify(boundary, never()).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
         verify(outside, never()).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
         verify(dead, never()).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
-        verify(level, org.mockito.Mockito.atLeastOnce()).sendParticles(eq(ParticleTypes.END_ROD),
+        verify(level, org.mockito.Mockito.atLeastOnce()).sendParticles(eq(DefenseTorchBlock.BEAM_PARTICLE),
                 org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.anyDouble(),
                 org.mockito.ArgumentMatchers.anyDouble(), eq(1), eq(0.0), eq(0.0), eq(0.0), eq(0.0));
     }

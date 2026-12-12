@@ -3,6 +3,7 @@ package de.hasait.mcmod.block;
 import de.hasait.mcmod.McMod;
 import de.hasait.mcmod.config.McModConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -21,6 +22,8 @@ import net.minecraft.world.phys.Vec3;
 
 public class DefenseTorchBlock extends TorchBlock {
     static final int ATTACK_INTERVAL = 5;
+    /** Redstone dust colored like the soul torch flame. */
+    static final DustParticleOptions BEAM_PARTICLE = new DustParticleOptions(0x5BEBFF, 1.0F);
     static final ResourceKey<DamageType> BEAM_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, McMod.id("defense_torch_beam"));
 
     public DefenseTorchBlock(Properties properties) {
@@ -69,7 +72,7 @@ public class DefenseTorchBlock extends TorchBlock {
         int steps = Math.max(1, (int) Math.ceil(delta.length() * 4));
         for (int i = 0; i <= steps; i++) {
             Vec3 point = start.add(delta.scale((double) i / steps));
-            level.sendParticles(ParticleTypes.END_ROD, point.x, point.y, point.z, 1, 0, 0, 0, 0);
+            level.sendParticles(BEAM_PARTICLE, point.x, point.y, point.z, 1, 0, 0, 0, 0);
         }
     }
 
