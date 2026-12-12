@@ -7,8 +7,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -34,6 +37,10 @@ public class McModConfigBuilder {
     public static final int MINI_SCAN = 1;
     // Max inclusive
     public static final int MAXI_SCAN = 30;
+    // Min inclusive
+    public static final int MINI_DEFENSE_TORCH_RANGE = 1;
+    // Max inclusive
+    public static final int MAXI_DEFENSE_TORCH_RANGE = 32;
 
     private static final List<ResourceKey<VillagerProfession>> DEFAULT_repairGolemProfessions = List.of( //
             VillagerProfession.TOOLSMITH, //
@@ -48,6 +55,8 @@ public class McModConfigBuilder {
             VillagerProfession.FISHERMAN, Items.COOKED_SALMON, //
             VillagerProfession.CLERIC, Items.POTION //
     );
+
+    private static final List<EntityType<?>> DEFAULT_defenseTorchTargets = List.of(EntityTypes.CREEPER, EntityTypes.ENDERMAN);
 
     private final List<ResourceKey<VillagerProfession>> repairGolemProfessions;
 
@@ -69,6 +78,9 @@ public class McModConfigBuilder {
     private int healVillagerScanY;
     private int healVillagerScanZ;
 
+    private int defenseTorchRange;
+    private final List<EntityType<?>> defenseTorchTargets;
+
     public McModConfigBuilder() {
         repairGolemProfessions = new ArrayList<>(DEFAULT_repairGolemProfessions);
         repairGolemActionItems = new LinkedHashMap<>(DEFAULT_repairGolemActionItems);
@@ -84,6 +96,9 @@ public class McModConfigBuilder {
         healVillagerScanX = 15;
         healVillagerScanY = 10;
         healVillagerScanZ = 15;
+
+        defenseTorchRange = 12;
+        defenseTorchTargets = new ArrayList<>(DEFAULT_defenseTorchTargets);
     }
 
     public McModConfigBuilder(McModConfig config) {
@@ -101,6 +116,9 @@ public class McModConfigBuilder {
         healVillagerScanX = config.getHealVillagerScanX();
         healVillagerScanY = config.getHealVillagerScanY();
         healVillagerScanZ = config.getHealVillagerScanZ();
+
+        defenseTorchRange = config.getDefenseTorchRange();
+        defenseTorchTargets = new ArrayList<>(config.getDefenseTorchTargets());
     }
 
     public McModConfigBuilder fromJson(JsonObject json, List<String> validationMessages) {
@@ -114,7 +132,35 @@ public class McModConfigBuilder {
         loadJsonInt(json, validationMessages, "healVillagerScanX", this::setHealVillagerScanX);
         loadJsonInt(json, validationMessages, "healVillagerScanY", this::setHealVillagerScanY);
         loadJsonInt(json, validationMessages, "healVillagerScanZ", this::setHealVillagerScanZ);
+        loadJsonInt(json, validationMessages, "defenseTorchRange", this::setDefenseTorchRange);
+        loadJsonEntityTypes(json, validationMessages, "defenseTorchTargets", this::setDefenseTorchTargets);
         return this;
+    }
+
+    private static void loadJsonEntityTypes(JsonObject json, List<String> validationMessages, String key, Consumer<List<EntityType<?>>> setter) {
+        if (json.has(key)) {
+            List<EntityType<?>> values = new ArrayList<>();
+            for (JsonElement element : json.getAsJsonArray(key)) {
+                String id = element.getAsString();
+                EntityType<?> type = parseEntityType(id);
+                if (type != null) {
+                    values.add(type);
+                } else if (validationMessages != null) {
+                    validationMessages.add("Value " + key + " contains unknown entity type " + id + " - ignored");
+                }
+            }
+            setter.accept(values);
+        } else if (validationMessages != null) {
+            validationMessages.add("Value " + key + " not found - using default");
+        }
+    }
+
+    /**
+     * @return the entity type for the given id (e.g. {@code minecraft:creeper}) or {@code null} if unknown.
+     */
+    public static EntityType<?> parseEntityType(String id) {
+        Identifier identifier = Identifier.tryParse(id.trim());
+        return identifier == null ? null : BuiltInRegistries.ENTITY_TYPE.getOptional(identifier).orElse(null);
     }
 
     private static void loadJsonInt(JsonObject json, List<String> validationMessages, String key, Consumer<Integer> setter) {
@@ -137,6 +183,13 @@ public class McModConfigBuilder {
         setHealVillagerScanX(buf.readInt());
         setHealVillagerScanY(buf.readInt());
         setHealVillagerScanZ(buf.readInt());
+        setDefenseTorchRange(buf.readInt());
+        List<EntityType<?>> targets = new ArrayList<>();
+        int targetCount = buf.readVarInt();
+        for (int i = 0; i < targetCount; i++) {
+            BuiltInRegistries.ENTITY_TYPE.getOptional(buf.readIdentifier()).ifPresent(targets::add);
+        }
+        setDefenseTorchTargets(targets);
         return this;
     }
 
@@ -152,6 +205,7 @@ public class McModConfigBuilder {
                 && isInRange(validationMessages, "healVillagerScanX", healVillagerScanX, MINI_SCAN, MAXI_SCAN) //
                 && isInRange(validationMessages, "healVillagerScanY", healVillagerScanY, MINI_SCAN, MAXI_SCAN) //
                 && isInRange(validationMessages, "healVillagerScanZ", healVillagerScanZ, MINI_SCAN, MAXI_SCAN) //
+                && isInRange(validationMessages, "defenseTorchRange", defenseTorchRange, MINI_DEFENSE_TORCH_RANGE, MAXI_DEFENSE_TORCH_RANGE) //
                 ;
     }
 
@@ -262,6 +316,23 @@ public class McModConfigBuilder {
 
     public void setHealVillagerScanZ(int healVillagerScanZ) {
         this.healVillagerScanZ = healVillagerScanZ;
+    }
+
+    public int getDefenseTorchRange() {
+        return defenseTorchRange;
+    }
+
+    public void setDefenseTorchRange(int defenseTorchRange) {
+        this.defenseTorchRange = defenseTorchRange;
+    }
+
+    public List<EntityType<?>> getDefenseTorchTargets() {
+        return defenseTorchTargets;
+    }
+
+    public void setDefenseTorchTargets(List<EntityType<?>> defenseTorchTargets) {
+        this.defenseTorchTargets.clear();
+        this.defenseTorchTargets.addAll(defenseTorchTargets);
     }
 
     public McModConfig build() {

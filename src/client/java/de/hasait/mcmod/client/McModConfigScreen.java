@@ -4,13 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
 
 import de.hasait.mcmod.McMod;
 import de.hasait.mcmod.config.McModConfig;
@@ -86,7 +89,14 @@ public class McModConfigScreen extends Screen {
         y += ROW_HEIGHT;
         addInt(rightX, y, "Scan Z", McModConfigBuilder.MINI_SCAN, McModConfigBuilder.MAXI_SCAN, configBuilder::getHealVillagerScanZ, configBuilder::setHealVillagerScanZ);
 
-        int buttonY = top + 5 * ROW_HEIGHT + 14;
+        y = top + 5 * ROW_HEIGHT + 4;
+        addRenderableWidget(new StringWidget(leftX, y, COLUMN_WIDTH, 9, Component.literal("Defense Torch"), font));
+        y += 14;
+        addInt(leftX, y, "Range", McModConfigBuilder.MINI_DEFENSE_TORCH_RANGE, McModConfigBuilder.MAXI_DEFENSE_TORCH_RANGE, configBuilder::getDefenseTorchRange, configBuilder::setDefenseTorchRange);
+        y += ROW_HEIGHT;
+        addEntityTypes(leftX, y, 2 * COLUMN_WIDTH + COLUMN_GAP, "Targets", configBuilder::getDefenseTorchTargets, configBuilder::setDefenseTorchTargets);
+
+        int buttonY = y + ROW_HEIGHT + 10;
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onDone())
                 .bounds(width / 2 - COLUMN_WIDTH - COLUMN_GAP / 2, buttonY, COLUMN_WIDTH, 20)
                 .build());
@@ -103,7 +113,7 @@ public class McModConfigScreen extends Screen {
     }
 
     private void addInt(int x, int y, String label, int min, int max, Supplier<Integer> getter, Consumer<Integer> setter) {
-        addEntry(x, y, label, String.valueOf(getter.get()), text -> {
+        addEntry(x, y, COLUMN_WIDTH, 16, label, String.valueOf(getter.get()), text -> {
             try {
                 int value = Integer.parseInt(text.trim());
                 return value >= min && value <= max ? () -> setter.accept(value) : null;
@@ -113,11 +123,34 @@ public class McModConfigScreen extends Screen {
         });
     }
 
-    private void addEntry(int x, int y, String label, String initialValue, java.util.function.Function<String, Runnable> parser) {
+    /**
+     * Comma separated entity type ids, e.g. {@code minecraft:creeper, minecraft:enderman}; invalid if any id is unknown.
+     */
+    private void addEntityTypes(int x, int y, int width, String label, Supplier<List<EntityType<?>>> getter, Consumer<List<EntityType<?>>> setter) {
+        String initialValue = getter.get().stream()
+                .map(type -> BuiltInRegistries.ENTITY_TYPE.getKey(type).toString())
+                .collect(Collectors.joining(", "));
+        addEntry(x, y, width, 1024, label, initialValue, text -> {
+            List<EntityType<?>> values = new ArrayList<>();
+            for (String id : text.split(",")) {
+                if (id.isBlank()) {
+                    continue;
+                }
+                EntityType<?> type = McModConfigBuilder.parseEntityType(id);
+                if (type == null) {
+                    return null;
+                }
+                values.add(type);
+            }
+            return () -> setter.accept(values);
+        });
+    }
+
+    private void addEntry(int x, int y, int width, int maxLength, String label, String initialValue, java.util.function.Function<String, Runnable> parser) {
         addRenderableWidget(new StringWidget(x, y + 5, LABEL_WIDTH, 9, Component.literal(label), font));
 
-        EditBox editBox = new EditBox(font, x + LABEL_WIDTH, y, COLUMN_WIDTH - LABEL_WIDTH, FIELD_HEIGHT, Component.literal(label));
-        editBox.setMaxLength(16);
+        EditBox editBox = new EditBox(font, x + LABEL_WIDTH, y, width - LABEL_WIDTH, FIELD_HEIGHT, Component.literal(label));
+        editBox.setMaxLength(maxLength);
         editBox.setEditable(editable);
         editBox.setValue(initialValue);
         Entry entry = new Entry(editBox, parser);

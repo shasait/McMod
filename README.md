@@ -3,11 +3,18 @@ Minecraft Mod
 
 ## Defense torch
 
-The Defense Torch is intended to be placed on the floor or a wall and available in the redstone creative tab. While placed, it fires a visible beam at each living target less than 10 blocks from the torch's center, dealing 1 damage every 5 ticks. It does not attack while held or stored; beams can pass through blocks.
+The Defense Torch is intended to be placed on the floor or a wall and available in the redstone creative tab. While placed, it fires a visible beam at each living target less than 12 blocks (configurable) from the torch's center, dealing 1 damage every 5 ticks. It does not attack while held or stored; beams can pass through blocks.
 
-Targets are configured by the entity type tag `mcmod:defense_torch_targets`, which defaults to `minecraft:creeper` and `minecraft:enderman`. A datapack can add entity types by providing `data/mcmod/tags/entity_type/defense_torch_targets.json` with a `values` list, or replace the defaults by also setting `"replace": true`.
+Range and targets are part of the mod config (`config/mc_mod.json`, editable in-game via Mod Menu):
 
-The Java implementation still uses the old Creeper Torch identifiers and targets creepers directly; it must be updated before the renamed resources and target tag work in game.
+```json
+{
+  "defenseTorchRange": 12,
+  "defenseTorchTargets": ["minecraft:creeper", "minecraft:enderman"]
+}
+```
+
+`defenseTorchRange` is the beam range in blocks (1-32), `defenseTorchTargets` the list of entity type ids to attack. Unknown entity ids are ignored.
 
 ## Long gravity piston
 

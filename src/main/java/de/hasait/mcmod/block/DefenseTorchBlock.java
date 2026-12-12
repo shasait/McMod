@@ -1,16 +1,15 @@
 package de.hasait.mcmod.block;
 
 import de.hasait.mcmod.McMod;
+import de.hasait.mcmod.config.McModConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -22,9 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 public class DefenseTorchBlock extends TorchBlock {
     static final int ATTACK_INTERVAL = 5;
-    static final double RANGE = 10.0;
     static final ResourceKey<DamageType> BEAM_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, McMod.id("defense_torch_beam"));
-    static final TagKey<EntityType<?>> TARGETS = TagKey.create(Registries.ENTITY_TYPE, McMod.id("defense_torch_targets"));
 
     public DefenseTorchBlock(Properties properties) {
         super(ParticleTypes.SOUL_FIRE_FLAME, properties);
@@ -49,11 +46,16 @@ public class DefenseTorchBlock extends TorchBlock {
     }
 
     static void attack(ServerLevel level, BlockPos pos) {
+        attack(level, pos, McMod.getConfig());
+    }
+
+    static void attack(ServerLevel level, BlockPos pos, McModConfig config) {
+        double range = config.getDefenseTorchRange();
         Vec3 start = Vec3.atCenterOf(pos);
-        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(RANGE))) {
+        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(range))) {
             Vec3 target = entity.position();
-            if (!entity.isAlive() || !entity.getType().builtInRegistryHolder().is(TARGETS)
-                    || start.distanceToSqr(target) >= RANGE * RANGE) continue;
+            if (!entity.isAlive() || !config.getDefenseTorchTargets().contains(entity.getType())
+                    || start.distanceToSqr(target) >= range * range) continue;
 
             DamageSource damage = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(BEAM_DAMAGE));
             if (entity.hurtServer(level, damage, 1.0F)) {

@@ -5,7 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import de.hasait.mcmod.config.McModConfig;
+import de.hasait.mcmod.config.McModConfigBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -13,12 +16,11 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.level.LevelReader;
@@ -116,14 +118,8 @@ class DefenseTorchBlockTest {
         ServerLevel level = mock(ServerLevel.class);
         LivingEntity configured = mock(LivingEntity.class);
         LivingEntity excluded = mock(LivingEntity.class);
-        EntityType<?> type = mock(EntityType.class);
-        @SuppressWarnings("unchecked")
-        Holder.Reference<EntityType<?>> holder = mock(Holder.Reference.class);
-        TagKey<EntityType<?>> tag = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath("mcmod", "defense_torch_targets"));
-        doReturn(type).when(configured).getType();
-        doReturn(type).when(excluded).getType();
-        when(type.builtInRegistryHolder()).thenReturn(holder);
-        when(holder.is(tag)).thenReturn(true, false);
+        doReturn(EntityTypes.CREEPER).when(configured).getType();
+        doReturn(EntityTypes.ZOMBIE).when(excluded).getType();
         when(configured.position()).thenReturn(Vec3.atCenterOf(POS));
         when(excluded.position()).thenReturn(Vec3.atCenterOf(POS));
         when(configured.isAlive()).thenReturn(true);
@@ -131,26 +127,44 @@ class DefenseTorchBlockTest {
         when(level.getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class))).thenReturn(List.of(configured, excluded));
         damageRegistry(level);
 
-        DefenseTorchBlock.attack(level, POS);
+        DefenseTorchBlock.attack(level, POS, new McModConfigBuilder().build());
 
         verify(configured).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
         verify(excluded, never()).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
     }
 
     @Test
+    void usesConfiguredRange() {
+        ServerLevel level = mock(ServerLevel.class);
+        Creeper inside = target(new Vec3(14.499, 20.5, 30.5), true);
+        Creeper boundary = target(new Vec3(14.5, 20.5, 30.5), true);
+        damageRegistry(level);
+        when(level.getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class))).thenReturn(List.of(inside, boundary));
+
+        McModConfigBuilder builder = new McModConfigBuilder();
+        builder.setDefenseTorchRange(4);
+        builder.setDefenseTorchTargets(List.of(EntityTypes.CREEPER));
+        DefenseTorchBlock.attack(level, POS, builder.build());
+
+        verify(inside).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
+        verify(boundary, never()).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
+        verify(level).getEntitiesOfClass(LivingEntity.class, new AABB(POS).inflate(4.0));
+    }
+
+    @Test
     void attacksEveryConfiguredLivingEntityStrictlyInsideRadiusAndEmitsBeams() {
         ServerLevel level = mock(ServerLevel.class);
-        Creeper inside = target(new Vec3(20.499, 20.5, 30.5), true);
+        Creeper inside = target(new Vec3(22.499, 20.5, 30.5), true);
         Creeper another = target(new Vec3(10.5, 20.5, 31.5), true);
-        Creeper boundary = target(new Vec3(20.5, 20.5, 30.5), true);
-        Creeper outside = target(new Vec3(20.501, 20.5, 30.5), true);
+        Creeper boundary = target(new Vec3(22.5, 20.5, 30.5), true);
+        Creeper outside = target(new Vec3(22.501, 20.5, 30.5), true);
         Creeper dead = target(new Vec3(10.5, 20.5, 30.5), false);
         damageRegistry(level);
         when(level.getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class)))
                 .thenReturn(List.of(inside, another, boundary, outside, dead));
         when(inside.hurtServer(eq(level), any(DamageSource.class), eq(1.0F))).thenReturn(true);
 
-        DefenseTorchBlock.attack(level, POS);
+        DefenseTorchBlock.attack(level, POS, new McModConfigBuilder().build());
 
         verify(inside).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
         verify(another).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
@@ -171,11 +185,39 @@ class DefenseTorchBlockTest {
     }
 
     @Test
-    void defaultTargetsAreCreepersAndEndermen() {
-        var stream = getClass().getResourceAsStream("/data/mcmod/tags/entity_type/defense_torch_targets.json");
-        var values = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject()
-                .getAsJsonArray("values").asList().stream().map(value -> value.getAsString()).toList();
-        assertEquals(java.util.Set.of("minecraft:creeper", "minecraft:enderman"), java.util.Set.copyOf(values));
+    void defaultConfigTargetsCreepersAndEndermenWithinTwelveBlocks() {
+        McModConfig config = new McModConfigBuilder().build();
+        assertEquals(12, config.getDefenseTorchRange());
+        assertEquals(List.of(EntityTypes.CREEPER, EntityTypes.ENDERMAN), config.getDefenseTorchTargets());
+    }
+
+    @Test
+    void defenseTorchConfigRoundTripsThroughJsonAndSkipsUnknownEntityTypes() {
+        McModConfigBuilder builder = new McModConfigBuilder();
+        builder.setDefenseTorchRange(5);
+        builder.setDefenseTorchTargets(List.of(EntityTypes.ZOMBIE));
+        JsonObject json = new JsonObject();
+        builder.build().toJson(json);
+        assertEquals(5, json.get("defenseTorchRange").getAsInt());
+        assertEquals("minecraft:zombie", json.getAsJsonArray("defenseTorchTargets").get(0).getAsString());
+
+        json.getAsJsonArray("defenseTorchTargets").add("minecraft:no_such_entity");
+        List<String> messages = new java.util.ArrayList<>();
+        McModConfig loaded = new McModConfigBuilder().fromJson(json, messages).build();
+        assertEquals(5, loaded.getDefenseTorchRange());
+        assertEquals(List.of(EntityTypes.ZOMBIE), loaded.getDefenseTorchTargets());
+        assertTrue(messages.stream().anyMatch(message -> message.contains("minecraft:no_such_entity")), messages.toString());
+    }
+
+    @Test
+    void defenseTorchRangeIsValidated() {
+        McModConfigBuilder builder = new McModConfigBuilder();
+        builder.setDefenseTorchRange(0);
+        assertFalse(builder.isValid(null));
+        builder.setDefenseTorchRange(33);
+        assertFalse(builder.isValid(null));
+        builder.setDefenseTorchRange(32);
+        assertTrue(builder.isValid(null));
     }
 
     @Test
@@ -193,12 +235,7 @@ class DefenseTorchBlockTest {
 
     private static Creeper target(Vec3 pos, boolean alive) {
         Creeper creeper = mock(Creeper.class);
-        EntityType<?> type = mock(EntityType.class);
-        @SuppressWarnings("unchecked")
-        Holder.Reference<EntityType<?>> holder = mock(Holder.Reference.class);
-        doReturn(type).when(creeper).getType();
-        when(type.builtInRegistryHolder()).thenReturn(holder);
-        when(holder.is(DefenseTorchBlock.TARGETS)).thenReturn(true);
+        doReturn(EntityTypes.CREEPER).when(creeper).getType();
         when(creeper.position()).thenReturn(pos);
         when(creeper.isAlive()).thenReturn(alive);
         return creeper;
