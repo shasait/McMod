@@ -12,13 +12,16 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.TorchBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public class DefenseTorchBlock extends TorchBlock {
     static final int ATTACK_INTERVAL = 5;
@@ -60,11 +63,20 @@ public class DefenseTorchBlock extends TorchBlock {
             if (!entity.isAlive() || !config.getDefenseTorchTargets().contains(entity.getType())
                     || start.distanceToSqr(target) >= range * range) continue;
 
+            Vec3 aim = new Vec3(entity.getX(), entity.getY(0.5), entity.getZ());
+            if (!hasLineOfSight(level, start, aim)) continue;
+
             DamageSource damage = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(BEAM_DAMAGE));
             if (entity.hurtServer(level, damage, 1.0F)) {
-                beam(level, start, new Vec3(entity.getX(), entity.getY(0.5), entity.getZ()));
+                beam(level, start, aim);
             }
         }
+    }
+
+    /** True if no block collision shape lies between {@code start} and {@code end}; fluids do not block. */
+    static boolean hasLineOfSight(ServerLevel level, Vec3 start, Vec3 end) {
+        return level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
+                CollisionContext.empty())).getType() == HitResult.Type.MISS;
     }
 
     private static void beam(ServerLevel level, Vec3 start, Vec3 end) {

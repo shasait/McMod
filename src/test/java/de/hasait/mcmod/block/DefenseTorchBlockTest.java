@@ -23,15 +23,18 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseTorchBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -103,6 +106,7 @@ class DefenseTorchBlockTest {
         DefenseTorchBlock.Wall wall = mock(DefenseTorchBlock.Wall.class, CALLS_REAL_METHODS);
         Creeper target = target(new Vec3(11.5, 20.5, 30.5), true);
         damageRegistry(level);
+        lineOfSight(level, true);
         when(level.getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class))).thenReturn(List.of(target));
 
         standing.tick(null, level, POS, null);
@@ -126,6 +130,7 @@ class DefenseTorchBlockTest {
         when(excluded.isAlive()).thenReturn(true);
         when(level.getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class))).thenReturn(List.of(configured, excluded));
         damageRegistry(level);
+        lineOfSight(level, true);
 
         DefenseTorchBlock.attack(level, POS, new McModConfigBuilder().build());
 
@@ -139,6 +144,7 @@ class DefenseTorchBlockTest {
         Creeper inside = target(new Vec3(14.499, 20.5, 30.5), true);
         Creeper boundary = target(new Vec3(14.5, 20.5, 30.5), true);
         damageRegistry(level);
+        lineOfSight(level, true);
         when(level.getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class))).thenReturn(List.of(inside, boundary));
 
         McModConfigBuilder builder = new McModConfigBuilder();
@@ -160,6 +166,7 @@ class DefenseTorchBlockTest {
         Creeper outside = target(new Vec3(22.501, 20.5, 30.5), true);
         Creeper dead = target(new Vec3(10.5, 20.5, 30.5), false);
         damageRegistry(level);
+        lineOfSight(level, true);
         when(level.getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class)))
                 .thenReturn(List.of(inside, another, boundary, outside, dead));
         when(inside.hurtServer(eq(level), any(DamageSource.class), eq(1.0F))).thenReturn(true);
@@ -174,6 +181,41 @@ class DefenseTorchBlockTest {
         verify(level, org.mockito.Mockito.atLeastOnce()).sendParticles(eq(DefenseTorchBlock.BEAM_PARTICLE),
                 org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.anyDouble(),
                 org.mockito.ArgumentMatchers.anyDouble(), eq(1), eq(0.0), eq(0.0), eq(0.0), eq(0.0));
+    }
+
+    @Test
+    void doesNotAttackEntitiesBehindBlocks() {
+        ServerLevel level = mock(ServerLevel.class);
+        Creeper hidden = target(new Vec3(14.5, 20.5, 30.5), true);
+        damageRegistry(level);
+        lineOfSight(level, false);
+        when(level.getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class))).thenReturn(List.of(hidden));
+
+        DefenseTorchBlock.attack(level, POS, new McModConfigBuilder().build());
+
+        verify(hidden, never()).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
+        verify(level, never()).sendParticles(eq(DefenseTorchBlock.BEAM_PARTICLE),
+                org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.anyDouble(),
+                org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.anyDouble(),
+                org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.anyDouble());
+    }
+
+    @Test
+    void lineOfSightRayGoesFromTorchCenterToEntityMidBody() {
+        ServerLevel level = mock(ServerLevel.class);
+        Creeper target = target(new Vec3(14.5, 20.0, 30.5), true);
+        damageRegistry(level);
+        lineOfSight(level, true);
+        when(level.getEntitiesOfClass(eq(LivingEntity.class), any(AABB.class))).thenReturn(List.of(target));
+
+        DefenseTorchBlock.attack(level, POS, new McModConfigBuilder().build());
+
+        ArgumentCaptor<ClipContext> captor = ArgumentCaptor.forClass(ClipContext.class);
+        verify(level).clip(captor.capture());
+        assertEquals(Vec3.atCenterOf(POS), captor.getValue().getFrom());
+        assertEquals(new Vec3(14.5, 20.9, 30.5), captor.getValue().getTo());
+        verify(target).hurtServer(eq(level), any(DamageSource.class), eq(1.0F));
     }
 
     @Test
@@ -238,7 +280,16 @@ class DefenseTorchBlockTest {
         doReturn(EntityTypes.CREEPER).when(creeper).getType();
         when(creeper.position()).thenReturn(pos);
         when(creeper.isAlive()).thenReturn(alive);
+        when(creeper.getX()).thenReturn(pos.x);
+        when(creeper.getY(0.5)).thenReturn(pos.y + 0.9);
+        when(creeper.getZ()).thenReturn(pos.z);
         return creeper;
+    }
+
+    private static void lineOfSight(ServerLevel level, boolean clear) {
+        BlockHitResult result = mock(BlockHitResult.class);
+        when(result.getType()).thenReturn(clear ? BlockHitResult.Type.MISS : BlockHitResult.Type.BLOCK);
+        when(level.clip(any(ClipContext.class))).thenReturn(result);
     }
 
     @SuppressWarnings("unchecked")
