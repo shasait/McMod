@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import de.hasait.mcmod.McMod;
+import de.hasait.mcmod.block.RedstoneProcessorNetworking;
 import de.hasait.mcmod.config.McModConfig;
 import de.hasait.mcmod.config.McModConfigNetworking;
 
@@ -15,6 +16,7 @@ public class McModClient implements ClientModInitializer {
 
     private static volatile McModConfig serverConfig;
     private static volatile boolean serverConfigEditable;
+    private static RedstoneProcessorScreen processorScreen;
 
     /**
      * @return the config last received from the connected server, or null if not connected to a server with this mod
@@ -40,9 +42,29 @@ public class McModClient implements ClientModInitializer {
             serverConfig = payload.config();
             serverConfigEditable = payload.editable();
         });
+        ClientPlayNetworking.registerGlobalReceiver(RedstoneProcessorNetworking.EditorOpenPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    processorScreen = new RedstoneProcessorScreen(payload.pos(), payload.program());
+                    context.client().setScreenAndShow(processorScreen);
+                })
+        );
+        ClientPlayNetworking.registerGlobalReceiver(RedstoneProcessorNetworking.EditorResultPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    if (processorScreen != null) {
+                        processorScreen.onServerResult(payload);
+                    }
+                })
+        );
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             serverConfig = null;
             serverConfigEditable = false;
+            processorScreen = null;
         });
+    }
+
+    static void closeProcessorScreen(RedstoneProcessorScreen screen) {
+        if (processorScreen == screen) {
+            processorScreen = null;
+        }
     }
 }

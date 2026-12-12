@@ -7,6 +7,8 @@ import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import de.hasait.mcmod.block.ModBlocks;
+import de.hasait.mcmod.block.RedstoneProcessorNetworking;
 import de.hasait.mcmod.config.McModConfig;
 import de.hasait.mcmod.config.McModConfigBuilder;
 import de.hasait.mcmod.config.McModConfigNetworking;
@@ -48,10 +50,14 @@ public class McMod implements ModInitializer {
         // Proceed with mild caution.
         LOGGER.info("Initializing server...");
 
+        ModBlocks.register();
+
         CONFIG_STORE.load();
 
         McModConfigNetworking.registerPayloads();
         McModConfigNetworking.registerServerHandlers();
+        RedstoneProcessorNetworking.registerPayloads();
+        RedstoneProcessorNetworking.registerServerHandlers();
     }
 
 }

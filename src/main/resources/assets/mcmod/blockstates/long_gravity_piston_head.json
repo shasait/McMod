@@ -1,0 +1,13 @@
+{
+  "multipart": [
+    { "when": { "facing": "north", "tip": "true" }, "apply": { "model": "minecraft:block/piston_head_sticky" } },
+    { "when": { "facing": "east", "tip": "true" }, "apply": { "model": "minecraft:block/piston_head_sticky", "y": 90 } },
+    { "when": { "facing": "south", "tip": "true" }, "apply": { "model": "minecraft:block/piston_head_sticky", "y": 180 } },
+    { "when": { "facing": "west", "tip": "true" }, "apply": { "model": "minecraft:block/piston_head_sticky", "y": 270 } },
+    { "when": { "facing": "up", "tip": "true" }, "apply": { "model": "minecraft:block/piston_head_sticky", "x": 270 } },
+    { "when": { "facing": "down", "tip": "true" }, "apply": { "model": "minecraft:block/piston_head_sticky", "x": 90 } },
+    { "when": { "facing": "north|south", "tip": "false" }, "apply": { "model": "mcmod:block/long_gravity_piston_rod" } },
+    { "when": { "facing": "east|west", "tip": "false" }, "apply": { "model": "mcmod:block/long_gravity_piston_rod", "y": 90 } },
+    { "when": { "facing": "up|down", "tip": "false" }, "apply": { "model": "mcmod:block/long_gravity_piston_rod", "x": 90 } }
+  ]
+}

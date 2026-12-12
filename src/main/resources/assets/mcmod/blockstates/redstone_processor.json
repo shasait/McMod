@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mcmod:block/redstone_processor"
+    }
+  }
+}

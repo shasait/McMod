@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "mcmod:block/redstone_processor_top",
+    "down": "mcmod:block/redstone_processor_down",
+    "up": "mcmod:block/redstone_processor_up",
+    "north": "mcmod:block/redstone_processor_side_north",
+    "east": "mcmod:block/redstone_processor_side_east",
+    "south": "mcmod:block/redstone_processor_side_south",
+    "west": "mcmod:block/redstone_processor_side_west"
+  }
+}

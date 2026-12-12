@@ -1,0 +1,22 @@
+{
+  "multipart": [
+    { "when": { "facing": "north", "length": "0" }, "apply": { "model": "mcmod:block/long_gravity_piston" } },
+    { "when": { "facing": "east", "length": "0" }, "apply": { "model": "mcmod:block/long_gravity_piston", "y": 90 } },
+    { "when": { "facing": "south", "length": "0" }, "apply": { "model": "mcmod:block/long_gravity_piston", "y": 180 } },
+    { "when": { "facing": "west", "length": "0" }, "apply": { "model": "mcmod:block/long_gravity_piston", "y": 270 } },
+    { "when": { "facing": "up", "length": "0" }, "apply": { "model": "mcmod:block/long_gravity_piston", "x": 270 } },
+    { "when": { "facing": "down", "length": "0" }, "apply": { "model": "mcmod:block/long_gravity_piston", "x": 90 } },
+    { "when": { "facing": "north", "length": "1|2|3|4|5" }, "apply": { "model": "minecraft:block/piston_base" } },
+    { "when": { "facing": "east", "length": "1|2|3|4|5" }, "apply": { "model": "minecraft:block/piston_base", "y": 90 } },
+    { "when": { "facing": "south", "length": "1|2|3|4|5" }, "apply": { "model": "minecraft:block/piston_base", "y": 180 } },
+    { "when": { "facing": "west", "length": "1|2|3|4|5" }, "apply": { "model": "minecraft:block/piston_base", "y": 270 } },
+    { "when": { "facing": "up", "length": "1|2|3|4|5" }, "apply": { "model": "minecraft:block/piston_base", "x": 270 } },
+    { "when": { "facing": "down", "length": "1|2|3|4|5" }, "apply": { "model": "minecraft:block/piston_base", "x": 90 } },
+    { "when": { "facing": "north", "length": "2|3|4|5" }, "apply": { "model": "mcmod:block/long_gravity_piston_connector" } },
+    { "when": { "facing": "east", "length": "2|3|4|5" }, "apply": { "model": "mcmod:block/long_gravity_piston_connector", "y": 90 } },
+    { "when": { "facing": "south", "length": "2|3|4|5" }, "apply": { "model": "mcmod:block/long_gravity_piston_connector", "y": 180 } },
+    { "when": { "facing": "west", "length": "2|3|4|5" }, "apply": { "model": "mcmod:block/long_gravity_piston_connector", "y": 270 } },
+    { "when": { "facing": "up", "length": "2|3|4|5" }, "apply": { "model": "mcmod:block/long_gravity_piston_connector", "x": 270 } },
+    { "when": { "facing": "down", "length": "2|3|4|5" }, "apply": { "model": "mcmod:block/long_gravity_piston_connector", "x": 90 } }
+  ]
+}
